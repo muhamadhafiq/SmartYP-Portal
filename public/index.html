@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartYP-Portal</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 700px; margin: 40px auto; padding: 0 20px; background: #f8fafc; color: #0f172a; }
+    .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 24px; }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    .upload-row { display: flex; gap: 12px; align-items: center; }
+    button { background: #2563eb; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+    li:last-child { border-bottom: none; }
+    a { color: #2563eb; text-decoration: none; font-weight: 500; }
+    a:hover { text-decoration: underline; }
+    .date { font-size: 0.85rem; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>SmartYP-Portal — Shared Files</h1>
+    <form id="uploadForm" class="upload-row">
+      <input type="file" id="fileInput" required />
+      <button type="submit" id="uploadBtn">Upload File</button>
+    </form>
+    <p id="status" style="margin-bottom: 0; font-size: 0.9rem; color: #475569;"></p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top: 0; font-size: 1.15rem;">Uploaded Files (Visible to Everyone)</h2>
+    <ul id="fileList">
+      <li>Loading files...</li>
+    </ul>
+  </div>
+
+  <script>
+    const fileList = document.getElementById("fileList");
+    const uploadForm = document.getElementById("uploadForm");
+    const fileInput = document.getElementById("fileInput");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const statusText = document.getElementById("status");
+
+    async function loadFiles() {
+      const res = await fetch("/api/files");
+      const files = await res.json();
+      if (!files.length) {
+        fileList.innerHTML = "<li>No files uploaded yet.</li>";
+        return;
+      }
+      fileList.innerHTML = files.map(f => `
+        <li>
+          <a href="${f.file_url}" target="_blank" rel="noopener">${f.filename}</a>
+          <span class="date">${new Date(f.uploaded_at).toLocaleString()}</span>
+        </li>
+      `).join("");
+    }
+
+    uploadForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!fileInput.files.length) return;
+
+      uploadBtn.disabled = true;
+      statusText.textContent = "Uploading...";
+
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      if (res.ok) {
+        statusText.textContent = "Upload complete!";
+        fileInput.value = "";
+        await loadFiles();
+      } else {
+        statusText.textContent = "Upload failed. Check Worker/R2 settings.";
+      }
+      uploadBtn.disabled = false;
+    });
+
+    loadFiles();
+  </script>
+</body>
+</html>
