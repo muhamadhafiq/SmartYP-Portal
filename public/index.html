@@ -49,33 +49,34 @@
 (async function syncFromPortal() {
   const PORTAL_URL = "https://" + "smartyp-portal.muhamad-hafiq88.workers.dev";
 
-  // 1. Floating button to open SmartYP-Portal anytime
+  // 1. Floating button to jump to SmartYP-Portal anytime
   const btn = document.createElement("a");
   btn.href = PORTAL_URL + "/";
   btn.textContent = "Manage Shared Files (Portal) ↗";
   btn.style.cssText = "position:fixed;bottom:16px;right:16px;z-index:9999;background:#2563eb;color:#fff;padding:10px 16px;border-radius:8px;font-family:system-ui,sans-serif;font-size:13px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.3);";
   document.body.appendChild(btn);
 
-  const SLOT_MATCHERS = [
-    { name: "Block Capacity", labelMatch: ["block capacity", "yard loading zone"], fileMatch: ["capacity", "density", "block"] },
-    { name: "Berthing List", labelMatch: ["berthing list"], fileMatch: ["berthing"] },
-    { name: "Yard Inventory (IBS)", labelMatch: ["yard inventory for ibs"], fileMatch: ["yard_invent", "yard invent", "inventory"] },
-    { name: "Yard Inventory", labelMatch: ["yard inventory"], fileMatch: ["yard_invent", "yard invent", "inventory"] },
-    { name: "Yard Forecast", labelMatch: ["yard forecast"], fileMatch: ["forecast"] },
-    { name: "IBS Container List", labelMatch: ["ibs container"], fileMatch: ["ibs"] },
-    { name: "RTG Deployments", labelMatch: ["rtg deployment"], fileMatch: ["rtg", "deployment"] },
-    { name: "Consol Ops C", labelMatch: ["consol ops"], fileMatch: ["consol", "ops"] }
+  // 2. Exact mapping from SmartYP input IDs to uploaded filename keywords
+  const EXACT_SLOTS = [
+    { id: "capFile", keywords: ["capacity", "density", "block"] },
+    { id: "berthFile", keywords: ["berthing"] },
+    { id: "invFile", keywords: ["yard_invent", "yard invent", "inventory"] },
+    { id: "forecastFile", keywords: ["forecast"] },
+    { idPrefix: "actualForecast", keywords: ["forecast"] },
+    { id: "ibsFile1", keywords: ["ibs"] },
+    { id: "ibsFile2", keywords: ["yard_invent", "yard invent", "inventory"] },
+    { id: "execDeployFile", keywords: ["rtg", "deployment"] },
+    { id: "execPlanFile", keywords: ["consol", "ops"] }
   ];
 
   try {
-    console.log("[SmartYP Sync] Checking portal for files...");
     const res = await fetch(`${PORTAL_URL}/api/files`);
     if (!res.ok) {
-      console.error("[SmartYP Sync] Portal fetch failed:", res.status);
+      console.error("[SmartYP Sync] Failed to reach portal:", res.status);
       return;
     }
     const files = await res.json();
-    console.log("[SmartYP Sync] Files in portal:", files.map(f => f.filename));
+    console.log("[SmartYP Sync] Portal files:", files.map(f => f.filename));
     if (!files.length) return;
 
     const downloadedCache = new Map();
@@ -91,25 +92,14 @@
       return fileObj;
     }
 
-    const inputs = Array.from(document.querySelectorAll('input[type="file"]'));
-    console.log("[SmartYP Sync] Found file inputs:", inputs.map(i => i.id || i.name || "(no-id)"));
-
-    for (const input of inputs) {
-      // Look ONLY at the specific label for this input, or its immediate parent element
-      const labelEl = input.id ? document.querySelector(`label[for="${input.id}"]`) : null;
-      const specificText = (
-        (input.id || "") + " " +
-        (input.name || "") + " " +
-        (labelEl ? labelEl.innerText : (input.parentElement?.innerText || ""))
-      ).toLowerCase();
-
-      const rule = SLOT_MATCHERS.find(m =>
-        m.labelMatch.some(lbl => specificText.includes(lbl))
-      );
-      if (!rule) continue;
+    for (const slot of EXACT_SLOTS) {
+      const input = slot.id
+        ? document.getElementById(slot.id)
+        : document.querySelector(`input[type="file"][id^="${slot.idPrefix}"]`);
+      if (!input) continue;
 
       const match = files.find(f =>
-        rule.fileMatch.some(kw => f.filename.toLowerCase().includes(kw))
+        slot.keywords.some(kw => f.filename.toLowerCase().includes(kw))
       );
       if (!match) continue;
 
@@ -120,15 +110,13 @@
       dt.items.add(fileObj);
       input.files = dt.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
-      console.log(`[SmartYP Sync] Loaded "${match.filename}" into ${rule.name}`);
+      console.log(`[SmartYP Sync] Loaded "${match.filename}" -> #${input.id}`);
     }
   } catch (err) {
     console.error("[SmartYP Sync] Error:", err);
   }
 })();
 </script>
-</body></html>
-
 </body></html>
 
   <style>
