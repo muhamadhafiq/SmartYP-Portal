@@ -1,6 +1,6 @@
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
@@ -26,19 +26,36 @@ export default {
         return Response.json(files, { headers: CORS_HEADERS });
       }
 
-      // 2. Start a new upload record
+      // 2. Delete a file and its chunks
+      if (url.pathname.startsWith("/api/files/") && request.method === "DELETE") {
+        const id = url.pathname.split("/").pop();
+        await env.DB.prepare("DELETE FROM file_chunks WHERE file_id = ?").bind(id).run();
+        await env.DB.prepare("DELETE FROM files WHERE id = ?").bind(id).run();
+        return Response.json({ success: true }, { headers: CORS_HEADERS });
+      }
+
+      // 3. Start upload (automatically replaces old file with same filename)
       if (url.pathname === "/api/upload/init" && request.method === "POST") {
         const { filename, contentType, totalChunks } = await request.json();
+
+        const existing = await env.DB.prepare("SELECT id FROM files WHERE filename = ?")
+          .bind(filename)
+          .first();
+        if (existing) {
+          await env.DB.prepare("DELETE FROM file_chunks WHERE file_id = ?").bind(existing.id).run();
+          await env.DB.prepare("DELETE FROM files WHERE id = ?").bind(existing.id).run();
+        }
+
         const res = await env.DB.prepare(
           "INSERT INTO files (filename, content_type, total_chunks) VALUES (?, ?, ?)"
         )
-          .bind(filename, contentType || "text/csv", totalChunks)
+          .bind(filename, contentType || "application/octet-stream", totalChunks)
           .run();
 
         return Response.json({ fileId: res.meta.last_row_id }, { headers: CORS_HEADERS });
       }
 
-      // 3. Save each 300 KB chunk
+      // 4. Save each 300 KB chunk
       if (url.pathname === "/api/upload/chunk" && request.method === "POST") {
         const { fileId, chunkIndex, chunkData } = await request.json();
         await env.DB.prepare(
@@ -50,7 +67,7 @@ export default {
         return Response.json({ success: true }, { headers: CORS_HEADERS });
       }
 
-      // 4. Download/stitch chunks back together
+      // 5. Download/stitch chunks back together
       if (url.pathname.startsWith("/api/download/") && request.method === "GET") {
         const id = url.pathname.split("/").pop();
         const meta = await env.DB.prepare(
