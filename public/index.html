@@ -7,7 +7,10 @@
   <style>
     body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; background: #f8fafc; color: #0f172a; }
     .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 24px; }
-    h1 { margin-top: 0; font-size: 1.5rem; }
+    .header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; gap: 12px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .dash-btn { background: #0f172a; color: white; padding: 9px 16px; border-radius: 8px; text-decoration: none; font-size: 0.9rem; font-weight: 600; }
+    .dash-btn:hover { background: #1e293b; text-decoration: none; }
     .upload-row { display: flex; gap: 12px; align-items: center; }
     button { background: #2563eb; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; }
     button:disabled { background: #94a3b8; cursor: not-allowed; }
@@ -24,7 +27,10 @@
 </head>
 <body>
   <div class="card">
-    <h1>SmartYP-Portal — Shared Files</h1>
+    <div class="header-row">
+      <h1>SmartYP-Portal — Shared Files</h1>
+      <a id="dashLink" href="#" class="dash-btn">Open SmartYP Dashboard ↗</a>
+    </div>
     <form id="uploadForm" class="upload-row">
       <input type="file" id="fileInput" required />
       <button type="submit" id="uploadBtn">Upload / Replace File</button>
@@ -40,6 +46,9 @@
   </div>
 
   <script>
+    // Set exact link to your SmartYP Dashboard
+    document.getElementById("dashLink").href = "https://" + "smartyp.muhamad-hafiq88.workers.dev/";
+
     const CHUNK_SIZE = 300 * 1024;
     const fileList = document.getElementById("fileList");
     const uploadForm = document.getElementById("uploadForm");
@@ -130,7 +139,7 @@
           if (!chunkRes.ok) throw new Error(await chunkRes.text());
         }
 
-        statusText.textContent = "Upload complete!";
+        statusText.textContent = "Upload complete! Click 'Open SmartYP Dashboard' above.";
         fileInput.value = "";
         await loadFiles();
       } catch (err) {
