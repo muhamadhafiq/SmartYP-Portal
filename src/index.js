@@ -1,19 +1,29 @@
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
 export default {
   async fetch(request, env) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { headers: CORS_HEADERS });
+    }
+
     try {
       const url = new URL(request.url);
 
       // 1. Get list of uploaded files
       if (url.pathname === "/api/files" && request.method === "GET") {
         const { results } = await env.DB.prepare(
-          "SELECT id, filename, uploaded_at FROM files ORDER BY uploaded_at DESC"
+          "SELECT id, filename, content_type, uploaded_at FROM files ORDER BY uploaded_at DESC"
         ).all();
 
         const files = results.map((row) => ({
           ...row,
           file_url: `/api/download/${row.id}`,
         }));
-        return Response.json(files);
+        return Response.json(files, { headers: CORS_HEADERS });
       }
 
       // 2. Start a new upload record
@@ -25,10 +35,10 @@ export default {
           .bind(filename, contentType || "text/csv", totalChunks)
           .run();
 
-        return Response.json({ fileId: res.meta.last_row_id });
+        return Response.json({ fileId: res.meta.last_row_id }, { headers: CORS_HEADERS });
       }
 
-      // 3. Save each 500 KB chunk from the browser
+      // 3. Save each 300 KB chunk
       if (url.pathname === "/api/upload/chunk" && request.method === "POST") {
         const { fileId, chunkIndex, chunkData } = await request.json();
         await env.DB.prepare(
@@ -37,7 +47,7 @@ export default {
           .bind(fileId, chunkIndex, chunkData)
           .run();
 
-        return Response.json({ success: true });
+        return Response.json({ success: true }, { headers: CORS_HEADERS });
       }
 
       // 4. Download/stitch chunks back together
@@ -49,7 +59,7 @@ export default {
           .bind(id)
           .first();
 
-        if (!meta) return new Response("File not found", { status: 404 });
+        if (!meta) return new Response("File not found", { status: 404, headers: CORS_HEADERS });
 
         const db = env.DB;
         const stream = new ReadableStream({
@@ -76,16 +86,16 @@ export default {
 
         return new Response(stream, {
           headers: {
-            "Content-Type": meta.content_type,
+            ...CORS_HEADERS,
+            "Content-Type": meta.content_type || "application/octet-stream",
             "Content-Disposition": `attachment; filename="${meta.filename}"`,
           },
         });
       }
 
-      // 5. Serve your dashboard webpage
       return env.ASSETS.fetch(request);
     } catch (err) {
-      return new Response(err.message || "Server error", { status: 500 });
+      return new Response(err.message || "Server error", { status: 500, headers: CORS_HEADERS });
     }
   },
 };
