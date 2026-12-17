@@ -1,0 +1,22 @@
+{
+  "name": "smartyp-portal",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-18",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dashboard-db",
+      "database_id": "56b32312-9b04-44b7-881e-bb68a61efccf"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "dashboard-files"
+    }
+  ]
+}
