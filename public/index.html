@@ -151,5 +151,83 @@
 
     loadFiles();
   </script>
+  <script>
+(async function syncFromPortal() {
+  const PORTAL_URL = "https://" + "smartyp-portal.muhamad-hafiq88.workers.dev";
+
+  // Add floating button to jump to the Portal anytime
+  const btn = document.createElement("a");
+  btn.href = PORTAL_URL + "/";
+  btn.textContent = "Manage Shared Files (Portal) ↗";
+  btn.style.cssText = "position:fixed;bottom:16px;right:16px;z-index:9999;background:#2563eb;color:#fff;padding:10px 16px;border-radius:8px;font-family:system-ui,sans-serif;font-size:13px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.3);";
+  document.body.appendChild(btn);
+
+  const SLOT_MATCHERS = [
+    { labelMatch: ["block capacity", "yard loading zone"], fileMatch: ["capacity", "density", "block"] },
+    { labelMatch: ["berthing list"], fileMatch: ["berthing"] },
+    { labelMatch: ["yard inventory for ibs"], fileMatch: ["yard_invent", "yard invent", "inventory"] },
+    { labelMatch: ["yard inventory"], fileMatch: ["yard_invent", "yard invent", "inventory"] },
+    { labelMatch: ["yard forecast"], fileMatch: ["forecast"] },
+    { labelMatch: ["ibs container"], fileMatch: ["ibs"] },
+    { labelMatch: ["rtg deployment"], fileMatch: ["rtg", "deployment"] },
+    { labelMatch: ["consol ops"], fileMatch: ["consol", "ops"] }
+  ];
+
+  try {
+    const res = await fetch(`${PORTAL_URL}/api/files`);
+    if (!res.ok) return;
+    const files = await res.json();
+    if (!files.length) return;
+
+    const downloadedCache = new Map();
+    async function getFileObject(record) {
+      if (downloadedCache.has(record.id)) return downloadedCache.get(record.id);
+      const fileRes = await fetch(`${PORTAL_URL}/api/download/${record.id}`);
+      if (!fileRes.ok) return null;
+      const blob = await fileRes.blob();
+      const fileObj = new File([blob], record.filename, {
+        type: record.content_type || blob.type
+      });
+      downloadedCache.set(record.id, fileObj);
+      return fileObj;
+    }
+
+    const inputs = Array.from(document.querySelectorAll('input[type="file"]'));
+    for (const input of inputs) {
+      const containerText = (
+        (input.id || "") + " " +
+        (input.name || "") + " " +
+        (input.closest("label, div, section")?.innerText || "")
+      ).toLowerCase();
+
+      const rule = SLOT_MATCHERS.find(m =>
+        m.labelMatch.some(lbl => containerText.includes(lbl))
+      );
+      if (!rule) continue;
+
+      const match = files.find(f =>
+        rule.fileMatch.some(kw => f.filename.toLowerCase().includes(kw))
+      );
+      if (!match) continue;
+
+      const fileObj = await getFileObject(match);
+      if (!fileObj) continue;
+
+      const dt = new DataTransfer();
+      dt.items.add(fileObj);
+      input.files = dt.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  } catch (err) {
+    console.error("[SmartYP Portal Sync] Error:", err);
+  }
+})();
+</script>
+  <style>
+.heatmapHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media(max-width:700px){}
+@media(prefers-reduced-motion:reduce){
+}
+</style>
 </body>
 </html>
