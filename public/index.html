@@ -45,123 +45,18 @@
     </ul>
   </div>
 
-  <script>
-    // Set exact link to your SmartYP Dashboard
-    document.getElementById("dashLink").href = "https://" + "smartyp.muhamad-hafiq88.workers.dev/";
-
-    const CHUNK_SIZE = 300 * 1024;
-    const fileList = document.getElementById("fileList");
-    const uploadForm = document.getElementById("uploadForm");
-    const fileInput = document.getElementById("fileInput");
-    const uploadBtn = document.getElementById("uploadBtn");
-    const statusText = document.getElementById("status");
-
-    function arrayBufferToBase64(buffer) {
-      const bytes = new Uint8Array(buffer);
-      let binary = "";
-      const step = 0x8000;
-      for (let i = 0; i < bytes.length; i += step) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + step));
-      }
-      return btoa(binary);
-    }
-
-    async function deleteFile(id, name) {
-      if (!confirm(`Delete "${name}"?`)) return;
-      statusText.textContent = `Deleting ${name}...`;
-      const res = await fetch(`/api/files/${id}`, { method: "DELETE" });
-      if (res.ok) {
-        statusText.textContent = `Deleted ${name}.`;
-        await loadFiles();
-      } else {
-        statusText.textContent = "Delete failed.";
-      }
-    }
-
-    async function loadFiles() {
-      const res = await fetch("/api/files");
-      if (!res.ok) {
-        fileList.innerHTML = `<li>Error loading files: ${await res.text()}</li>`;
-        return;
-      }
-      const files = await res.json();
-      if (!files.length) {
-        fileList.innerHTML = "<li>No files uploaded yet.</li>";
-        return;
-      }
-      fileList.innerHTML = files.map(f => `
-        <li>
-          <a href="${f.file_url}" target="_blank" rel="noopener">${f.filename}</a>
-          <div class="right-col">
-            <span class="date">${new Date(f.uploaded_at).toLocaleString()}</span>
-            <button type="button" class="del-btn" onclick="deleteFile(${f.id}, '${f.filename.replace(/'/g, "\\'")}')">Delete</button>
-          </div>
-        </li>
-      `).join("");
-    }
-
-    uploadForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const file = fileInput.files[0];
-      if (!file) return;
-
-      uploadBtn.disabled = true;
-      const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
-
-      try {
-        statusText.textContent = "Starting upload...";
-        const initRes = await fetch("/api/upload/init", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            filename: file.name,
-            contentType: file.type || "text/csv",
-            totalChunks
-          })
-        });
-
-        if (!initRes.ok) throw new Error(await initRes.text());
-        const { fileId } = await initRes.json();
-
-        for (let i = 0; i < totalChunks; i++) {
-          const percent = Math.round(((i + 1) / totalChunks) * 100);
-          statusText.textContent = `Uploading... ${percent}%`;
-
-          const slice = file.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
-          const base64Chunk = arrayBufferToBase64(await slice.arrayBuffer());
-
-          const chunkRes = await fetch("/api/upload/chunk", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ fileId, chunkIndex: i, chunkData: base64Chunk })
-          });
-
-          if (!chunkRes.ok) throw new Error(await chunkRes.text());
-        }
-
-        statusText.textContent = "Upload complete! Click 'Open SmartYP Dashboard' above.";
-        fileInput.value = "";
-        await loadFiles();
-      } catch (err) {
-        statusText.textContent = "Upload failed: " + err.message;
-      }
-
-      uploadBtn.disabled = false;
-    });
-
-    loadFiles();
-  </script>
-  <script>
+ <script>
 (async function syncFromPortal() {
   const PORTAL_URL = "https://" + "smartyp-portal.muhamad-hafiq88.workers.dev";
 
-  // Add floating button to jump to the Portal anytime
+  // 1. Add floating button to jump to SmartYP-Portal anytime
   const btn = document.createElement("a");
   btn.href = PORTAL_URL + "/";
   btn.textContent = "Manage Shared Files (Portal) ↗";
   btn.style.cssText = "position:fixed;bottom:16px;right:16px;z-index:9999;background:#2563eb;color:#fff;padding:10px 16px;border-radius:8px;font-family:system-ui,sans-serif;font-size:13px;font-weight:600;text-decoration:none;box-shadow:0 4px 12px rgba(0,0,0,0.3);";
   document.body.appendChild(btn);
 
+  // 2. Match portal files to SmartYP's upload boxes
   const SLOT_MATCHERS = [
     { labelMatch: ["block capacity", "yard loading zone"], fileMatch: ["capacity", "density", "block"] },
     { labelMatch: ["berthing list"], fileMatch: ["berthing"] },
@@ -223,6 +118,8 @@
   }
 })();
 </script>
+</body></html>
+
   <style>
 .heatmapHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 @media(max-width:700px){}
