@@ -37,14 +37,29 @@
   </div>
 
   <script>
+    const CHUNK_SIZE = 510 * 1024; // 510 KB chunks
     const fileList = document.getElementById("fileList");
     const uploadForm = document.getElementById("uploadForm");
     const fileInput = document.getElementById("fileInput");
     const uploadBtn = document.getElementById("uploadBtn");
     const statusText = document.getElementById("status");
 
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = "";
+      const step = 0x8000;
+      for (let i = 0; i < bytes.length; i += step) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + step));
+      }
+      return btoa(binary);
+    }
+
     async function loadFiles() {
       const res = await fetch("/api/files");
+      if (!res.ok) {
+        fileList.innerHTML = `<li>Error loading files: ${await res.text()}</li>`;
+        return;
+      }
       const files = await res.json();
       if (!files.length) {
         fileList.innerHTML = "<li>No files uploaded yet.</li>";
@@ -60,22 +75,50 @@
 
     uploadForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!fileInput.files.length) return;
+      const file = fileInput.files[0];
+      if (!file) return;
 
       uploadBtn.disabled = true;
-      statusText.textContent = "Uploading...";
+      const totalChunks = Math.max(1, Math.ceil(file.size / CHUNK_SIZE));
 
-      const formData = new FormData();
-      formData.append("file", fileInput.files[0]);
+      try {
+        statusText.textContent = "Starting upload...";
+        const initRes = await fetch("/api/upload/init", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename: file.name,
+            contentType: file.type || "text/csv",
+            totalChunks
+          })
+        });
 
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      if (res.ok) {
+        if (!initRes.ok) throw new Error(await initRes.text());
+        const { fileId } = await initRes.json();
+
+        for (let i = 0; i < totalChunks; i++) {
+          const percent = Math.round(((i + 1) / totalChunks) * 100);
+          statusText.textContent = `Uploading... ${percent}%`;
+
+          const slice = file.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+          const base64Chunk = arrayBufferToBase64(await slice.arrayBuffer());
+
+          const chunkRes = await fetch("/api/upload/chunk", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fileId, chunkIndex: i, chunkData: base64Chunk })
+          });
+
+          if (!chunkRes.ok) throw new Error(await chunkRes.text());
+        }
+
         statusText.textContent = "Upload complete!";
         fileInput.value = "";
         await loadFiles();
-      } else {
-        statusText.textContent = "Upload failed. Check Worker/R2 settings.";
+      } catch (err) {
+        statusText.textContent = "Upload failed: " + err.message;
       }
+
       uploadBtn.disabled = false;
     });
 
